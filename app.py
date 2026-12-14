@@ -49,6 +49,10 @@ start = st.sidebar.selectbox(
     sorted([x for x in years if x >= 2000 and x <= max(years) - 4]),
     index=0,
 )
+hac_lags = st.sidebar.slider(
+    "Newey–West max lag (years)", min_value=1, max_value=4, value=3, step=1,
+    help="Choose lag length for the HAC confidence interval; lag 3 is the prespecified default.",
+)
 st.sidebar.caption(f"Retrieved from: {source_name}. Cached for 24 hours; newest year depends on source release.")
 
 latest = most_recent_by_country(df)
@@ -96,7 +100,7 @@ with tab1:
 with tab2:
     country_df = df[df["country"] == selection].copy()
     st.subheader(f"Historical incidence: {selection}")
-    model = annual_change_model(country_df, start_year=int(start))
+    model = annual_change_model(country_df, start_year=int(start), hac_lags=hac_lags)
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=country_df["year"], y=country_df["incidence_per_1000"],
@@ -117,8 +121,36 @@ with tab2:
     else:
         a, b, c = st.columns(3)
         a.metric("Estimated annual percentage change", f"{model['apc']:+.2f}%")
-        b.metric("95% regression CI (lower)", f"{model['ci_low']:+.2f}%")
-        c.metric("95% regression CI (upper)", f"{model['ci_high']:+.2f}%")
+        b.metric("95% Newey–West CI (lower)", f"{model['hac_ci_low']:+.2f}%")
+        c.metric("95% Newey–West CI (upper)", f"{model['hac_ci_high']:+.2f}%")
+        st.caption(
+            f"HAC/Newey–West: {model['hac_lags']} lags, Bartlett kernel, small-sample "
+            "correction and t reference distribution. The point estimate is unchanged."
+        )
+        st.subheader("Confidence interval comparison")
+        compare = pd.DataFrame([
+            {"Method": "Conventional OLS", "APC (%)": model["apc"],
+             "95% lower (%)": model["ci_low"], "95% upper (%)": model["ci_high"]},
+            {"Method": f"Newey–West HAC ({model['hac_lags']} lags)",
+             "APC (%)": model["apc"], "95% lower (%)": model["hac_ci_low"],
+             "95% upper (%)": model["hac_ci_high"]},
+        ])
+        st.dataframe(compare.style.format({
+            "APC (%)": "{:+.2f}", "95% lower (%)": "{:+.2f}",
+            "95% upper (%)": "{:+.2f}",
+        }), use_container_width=True, hide_index=True)
+        d1, d2, d3 = st.columns(3)
+        d1.metric("Durbin–Watson", f"{model['durbin_watson']:.3f}")
+        d2.metric("Descriptive R²", f"{model['r_squared']:.2f}")
+        d3.metric("Annual observations", str(model["n"]))
+        if model["durbin_watson"] < 1.0:
+            st.warning("Low Durbin–Watson statistic suggests potential positive "
+                       "residual autocorrelation. Compare conventional and HAC intervals.")
+        if model["year_gaps"]:
+            st.warning(
+                f"There are {model['year_gaps']} gaps in this country's year sequence. "
+                "HAC lags are measured in adjacent observations rather than calendar years."
+            )
         direction = "declining" if model["apc"] < 0 else "increasing" if model["apc"] > 0 else "flat"
         st.write(
             f"**Interpretation:** Over {model['first_year']}–{model['last_year']}, "
@@ -127,9 +159,11 @@ with tab2:
             "not evidence that an intervention caused the change."
         )
         st.caption(
-            "OLS confidence intervals assume independent model errors and do NOT include WHO estimate "
-            "uncertainty or serial correlation. Interpret as exploratory only. "
-            f"Model observations: {model['n']}; descriptive R²: {model['r_squared']:.2f}."
+            "Newey–West adjusts the slope's estimated sampling uncertainty for "
+            "heteroskedasticity and autocorrelation up to the chosen lag. "
+            "It does NOT incorporate WHO's underlying indicator-estimate uncertainty, "
+            "resolve trend misspecification, or establish any intervention effect. "
+            "With a short annual series, inference remains exploratory."
         )
 
 with tab3:
@@ -141,8 +175,9 @@ with tab3:
         "- **Geography:** Eight selected East African countries, country-level only.\n"
         "- **Data handling:** Drop missing, negative and nonnumeric incidence values; reject duplicate "
         "country-year rows; never sum incidence rates.\n"
-        "- **Modelling:** Exploratory log-linear OLS on positive country-year incidence estimates; "
-        "no causal identification and no malaria transmission dynamics inferred.\n"
+        "- **Modelling:** Log-linear OLS point estimate with conventional and Newey–West "
+        "(HAC) 95% intervals, a selectable lag length, and Durbin–Watson diagnostic; "
+        "no causal identification or malaria transmission dynamics inferred.\n"
         "- **Limitations:** National averages mask subnational outbreaks; estimates may be revised; "
         "reporting and modelling practices may vary; correlation is not causation.\n"
         "- **Privacy:** Aggregated public health data only; no patient-level records."

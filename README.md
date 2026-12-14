@@ -1,8 +1,8 @@
 # East Africa Malaria Surveillance & Epidemiological Analytics
 
-> **Status:** Live Streamlit dashboard deployed and tested. The dataset contains 200 country-year observations covering eight East African countries (2000–2024). Data-quality checks and the Kenya log-linear regression have been independently reproduced. Autocorrelation-robust confidence intervals remain under development. This is an independent research portfolio project, not an official University of Nairobi, CEMA, or WHO application.
+**A reproducible, public-health data science portfolio project by Larry Onyango.**
 
-> Status: Source code and tests prepared. A live dashboard URL should be added **only after deployment and verification**. This repository is an independent portfolio project, not an official University of Nairobi / CEMA or WHO application.
+> **Status:** Live dashboard deployed. The 200 country-year observations (2000–2024) and Kenya's log-linear model have been checked against an exported dataset. The dashboard now compares conventional OLS and Newey–West (HAC) confidence intervals and provides autocorrelation diagnostics. This is an independent portfolio, not an official University of Nairobi, CEMA, or WHO application.
 
 ## Research question
 
@@ -10,16 +10,17 @@ How has estimated malaria incidence changed across selected East African countri
 
 ## Live app
 
-**Live dashboard:** [Open the interactive malaria analytics dashboard](https://east-africa-malaria-analytics.streamlit.app/)
+**Live dashboard:** [Explore the interactive malaria analytics dashboard](https://east-africa-malaria-analytics.streamlit.app/)
 
-**Validation report:** [View data quality and statistical model validation](MALARIA_DATA_VALIDATION_REPORT.md)
+**Validation report:** [Read data and model validation](MALARIA_DATA_VALIDATION_REPORT.md)
 
 ## Project capabilities
 
 - Downloads real public WHO-derived malaria incidence data, served through Our World in Data (primary) or World Bank (fallback).
 - Validates country-year records and data types; rejects duplicate country-year pairs.
 - Builds an interactive Plotly country-level map and cross-country comparisons.
-- Provides annual historical trend charts and **exploratory** log-linear regression with annual percentage change and regression-based 95% confidence intervals.
+- Provides historical trends and **exploratory** log-linear regression with annual percentage change.
+- Compares conventional OLS 95% intervals with Newey–West (HAC) 95% intervals for slope uncertainty, configurable lags and Durbin–Watson diagnostics.
 - Shows missing country/year coverage and permits exporting the cleaned data.
 - Includes automated unit tests with **synthetic test fixtures only**.
 
@@ -61,23 +62,34 @@ If you do not have Python 3.12, use `py -m venv .venv` and the same remaining co
 2. Open [share.streamlit.io](https://share.streamlit.io/) and sign in using GitHub.
 3. Create an app, select repository `<your-username>/east-africa-malaria-analytics`, branch `main`, entrypoint `app.py`.
 4. Deploy and test map, tabs, data retrieval and download.
-5. Copy your real deployed app URL into the **Live app** section of this README and into your CV.
+5. Test the live app using the verified link above and check country selection, model results and CSV download.
 
 No API key or private medical record is required.
 
 ## Analytical method and limitations
 
-For each country with at least five positive annual observations in the selected time period, fit ordinary least squares regression of `log(incidence)` on year. Annual percentage change is `100 * (exp(slope) - 1)`. The reported 95% interval is based on the OLS slope standard error. It **does not** include WHO's uncertainty intervals and may understate uncertainty under serial correlation. Rates are never summed across countries. A changing national estimated incidence rate does not identify a causal effect or a subnational outbreak. External versions of source data can be updated or revised.
+For each country with at least five positive annual observations in the selected period, fit an ordinary least squares (OLS) regression of `log(incidence)` on year. Annual percentage change (APC) = `100 * (exp(slope) - 1)`. The fitted trend remains an **exploratory association** rather than a causal or mechanistic epidemic model.
+
+Both intervals describe uncertainty in the **slope of the fitted regression**, *not* uncertainty in the WHO's underlying estimates:
+
+- **Conventional OLS:** Student-t confidence interval using the usual independent-error OLS covariance estimate.
+- **Newey–West HAC:** Statsmodels' HAC covariance estimator using a Bartlett kernel, 3 lags by default (adjustable 1–4), a finite-sample correction, and a Student-t reference distribution with residual degrees of freedom. The slope and APC point estimates remain unchanged; only standard errors and intervals change.
+- **Durbin–Watson:** An exploratory residual serial-correlation diagnostic. Low values may indicate positive serial correlation.
+
+For Kenya in the downloaded 2000–2024 dataset (25 annual estimates), APC is approximately **−4.47%**; conventional OLS 95% CI **[−5.83%, −3.09%]** and HAC with 3 lags 95% CI **[−6.87%, −2.01%]**. The Durbin–Watson statistic is approximately **0.177**. These figures apply to this exported version of the dataset, and upstream revisions may change them.
+
+**Important limitations:** HAC does not solve autocorrelation completely in a 25-year series, account for uncertainty in the original WHO incidence estimates, correct a nonlinear/misspecified trend, or support causal claims. Missing years should be considered because lags are measured across adjacent observations. National values cannot identify local outbreaks, forecast transmission or establish intervention impact. Rates are never summed across countries.
 
 ## Repository structure
 
 ```text
 app.py             # Public dashboard: charts, map and regression results
 data_pipeline.py   # WHO-derived public data ingestion and validation
-analytics.py       # Transparent exploratory rate-trend model
+analytics.py       # Log-linear OLS model, Newey–West HAC intervals and diagnostics
 test_analytics.py  # Automated tests (synthetic fixtures)
 requirements.txt   # Python dependencies
 README.md          # Research question, methodology and reproducibility
+MALARIA_DATA_VALIDATION_REPORT.md  # Data/model validation (existing in repo)
 .gitignore         # Exclude virtual environments and secrets
 ```
 
