@@ -1,6 +1,6 @@
 # East Africa Malaria Surveillance & Epidemiological Analytics
 
-**A reproducible, public-health data science portfolio project by Larry Onyango.**
+> **Status:** Live Streamlit dashboard deployed and tested. The dataset contains 200 country-year observations covering eight East African countries (2000–2024). Data-quality checks and the Kenya log-linear regression have been independently reproduced. Autocorrelation-robust confidence intervals remain under development. This is an independent research portfolio project, not an official University of Nairobi, CEMA, or WHO application.
 
 > Status: Source code and tests prepared. A live dashboard URL should be added **only after deployment and verification**. This repository is an independent portfolio project, not an official University of Nairobi / CEMA or WHO application.
 
