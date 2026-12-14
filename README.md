@@ -10,7 +10,9 @@ How has estimated malaria incidence changed across selected East African countri
 
 ## Live app
 
-**Deployment link:** Add your actual `https://...streamlit.app/` address here after confirming the deployed app works.
+**Live dashboard:** [Open the interactive malaria analytics dashboard](https://east-africa-malaria-analytics.streamlit.app/)
+
+**Validation report:** [View data quality and statistical model validation](MALARIA_DATA_VALIDATION_REPORT.md)
 
 ## Project capabilities
 
